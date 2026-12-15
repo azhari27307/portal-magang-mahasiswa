@@ -14,13 +14,38 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   UserCheck,
   AlertTriangle,
   FileText,
   Briefcase,
   LogOut,
   ExternalLink,
+  Building2,
+  MapPin,
 } from "lucide-react";
+
+function getStatusBadge(status: string) {
+  switch (status) {
+    case "Direview":
+      return "bg-sky-100 text-sky-800 border-sky-200 hover:bg-sky-100";
+    case "Wawancara":
+      return "bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-100";
+    case "Diterima":
+      return "bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-100";
+    case "Ditolak":
+      return "bg-red-100 text-red-800 border-red-200 hover:bg-red-100";
+    default: // "Terkirim"
+      return "bg-slate-100 text-slate-800 border-slate-200 hover:bg-slate-100";
+  }
+}
 
 export default async function MahasiswaDashboardPage() {
   const session = await getSession();
@@ -30,6 +55,20 @@ export default async function MahasiswaDashboardPage() {
 
   const profile = await prisma.studentProfile.findUnique({
     where: { userId: session.id },
+  });
+
+  const applications = await prisma.application.findMany({
+    where: { studentId: session.id },
+    orderBy: { appliedAt: "desc" },
+    include: {
+      internship: {
+        include: {
+          company: {
+            select: { name: true },
+          },
+        },
+      },
+    },
   });
 
   const isProfileComplete = Boolean(profile && profile.cvUrl);
@@ -123,6 +162,92 @@ export default async function MahasiswaDashboardPage() {
                 </Link>
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        {/* Riwayat Status Lamaran Mahasiswa */}
+        <Card className="shadow-sm overflow-hidden">
+          <CardHeader>
+            <CardTitle className="text-lg">
+              Riwayat Lamaran Magang ({applications.length})
+            </CardTitle>
+            <CardDescription>
+              Pantau perkembangan status seleksi lamaran yang telah Anda ajukan ke mitra perusahaan.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-100/80">
+                  <TableHead className="w-12 text-center">No</TableHead>
+                  <TableHead>Posisi Magang</TableHead>
+                  <TableHead>Perusahaan & Lokasi</TableHead>
+                  <TableHead>Tanggal Melamar</TableHead>
+                  <TableHead>Status Seleksi</TableHead>
+                  <TableHead className="text-right">Detail</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {applications.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={6}
+                      className="text-center py-10 text-slate-500 text-sm"
+                    >
+                      Anda belum mengajukan lamaran magang apa pun.{" "}
+                      <Link href="/" className="text-blue-600 font-semibold hover:underline">
+                        Cari lowongan sekarang
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  applications.map((app, idx) => (
+                    <TableRow key={app.id}>
+                      <TableCell className="text-center font-medium">
+                        {idx + 1}
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-semibold text-slate-900">
+                          {app.internship.posisi}
+                        </p>
+                        <span className="text-xs text-slate-500">
+                          {app.internship.kategori}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-xs text-slate-600 space-y-1">
+                        <div className="flex items-center gap-1.5 font-medium text-slate-800">
+                          <Building2 className="w-3.5 h-3.5 text-blue-600" />
+                          <span>{app.internship.company.name}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{app.internship.lokasi}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs text-slate-600">
+                        {new Date(app.appliedAt).toLocaleDateString("id-ID", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={getStatusBadge(app.status)}>
+                          {app.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Link href={`/internships/${app.internshipId}`}>
+                          <Button variant="outline" size="sm" className="text-xs cursor-pointer">
+                            Lihat Lowongan
+                          </Button>
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       </div>
