@@ -1,15 +1,76 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
+// File: prisma/schema.prisma
 generator client {
-  provider = "prisma-client"
-  output   = "../app/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  email     String   @unique @db.VarChar(100)
+  password  String   @db.VarChar(255)
+  role      String   @default("MAHASISWA") @db.VarChar(20) // "MAHASISWA" atau "PERUSAHAAN"
+  createdAt DateTime @default(now())
+
+  // Relasi ke tabel lain
+  studentProfile StudentProfile?
+  internships    Internship[]    @relation("CompanyInternships")
+  applications   Application[]   @relation("StudentApplications")
+
+  @@map("users")
+}
+
+model StudentProfile {
+  id       Int     @id @default(autoincrement())
+  userId   Int     @unique
+  nim      String  @db.VarChar(20)
+  jurusan  String  @db.VarChar(100)
+  semester Int     @default(1)
+  skills   String? @db.Text
+  bio      String? @db.Text
+  cvUrl    String? @db.VarChar(255)
+
+  // Relasi 1-ke-1 ke User
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("student_profiles")
+}
+
+model Internship {
+  id          Int      @id @default(autoincrement())
+  companyId   Int
+  posisi      String   @db.VarChar(150)
+  kategori    String   @db.VarChar(50) // Misal: Web Development, Data Science, UI/UX, dll.
+  deskripsi   String   @db.Text
+  kualifikasi String   @db.Text
+  lokasi      String   @db.VarChar(100)
+  durasi      String   @db.VarChar(50)  // Misal: "3 Bulan", "6 Bulan"
+  batasAkhir  DateTime
+  createdAt   DateTime @default(now())
+
+  // Relasi ke User (Perusahaan) & Application (Pelamar)
+  company      User          @relation("CompanyInternships", fields: [companyId], references: [id], onDelete: Cascade)
+  applications Application[]
+
+  @@map("internships")
+}
+
+model Application {
+  id           Int      @id @default(autoincrement())
+  internshipId Int
+  studentId    Int
+  status       String   @default("Terkirim") @db.VarChar(30) // Terkirim, Direview, Wawancara, Diterima, Ditolak
+  appliedAt    DateTime @default(now())
+
+  // Relasi ke Internship & User (Mahasiswa)
+  internship Internship @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  student    User       @relation("StudentApplications", fields: [studentId], references: [id], onDelete: Cascade)
+
+  // Validasi tingkat database untuk mencegah lamaran ganda pada lowongan yang sama
+  @@unique([internshipId, studentId])
+  @@map("applications")
 }
